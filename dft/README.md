@@ -24,8 +24,10 @@ plus MP's Hubbard U and MAGMOM where they apply), ENCUT = 520 eV,
 KSPACING = 0.25 Å⁻¹, NSW = 150, 200 structures of Si3O6 (9 atoms) per
 generator. All of it lives in [configs/sio2.yaml](configs/sio2.yaml); the
 exact INCAR used for each structure is saved in its `meta.json`. Note that
-ORB in the manuscript used fmax = 0.1 eV/Å and 200 steps, so DFT step counts are
-not one-to-one with the ORB panel.
+`MPRelaxSet` sets no EDIFFG, so VASP stops when the energy changes by less
+than 10 × EDIFF between ionic steps; ORB in the manuscript stopped at
+fmax = 0.1 eV/Å (max 200 steps). DFT step counts and convergence rates are
+therefore not one-to-one with the ORB panel.
 
 ## Layout
 
@@ -47,22 +49,51 @@ dft/
 └── tests/                   fake VASP + end-to-end test (no license needed)
 ```
 
-## Running on Theia
+## Setup on a Slurm cluster
 
-**Nothing runs on the login node.** The login node only submits jobs.
-Relaxations go through `submit.sh` (a job array); every other step (prepare,
-collect, plot, tests) goes through `run_job.sh`, which wraps the command in a
-small `defq` job. Add `WAIT=1` to block until that job finishes and print its
-log.
+1. Copy `cluster.local.env.example` to `cluster.local.env` (not committed) and
+   fill in your Slurm account and partition, the modules your Python and
+   VASP need, the VASP binary and the POTCAR folder. `bash check_cluster.sh`
+   lists what the cluster offers. Everything else in `cluster.env` has
+   generic defaults that `cluster.local.env` can override.
+2. Build the Python environment and run the end-to-end test with a fake VASP
+   (no license needed):
 
 ```bash
-cd /work/$USER/uFlowCSP/dft          # Slurm settings for Theia are already in cluster.env
-# (.venv already exists; to rebuild it: WAIT=1 bash run_job.sh bash setup_env.sh)
-WAIT=1 bash run_job.sh bash tests/run_mock_test.sh .venv/bin/python   # whole pipeline, fake VASP
+cd dft
+WAIT=1 bash run_job.sh bash setup_env.sh
+WAIT=1 bash run_job.sh bash tests/run_mock_test.sh .venv/bin/python
+```
 
+**Nothing runs on the login node.** Relaxations go through `submit.sh`, a
+job array. Every other step (setup, prepare, collect, plot, tests) goes
+through `run_job.sh`, which wraps the command in a small compute-node job.
+Add `WAIT=1` to block until that job finishes and print its log.
+
+### VASP and POTCARs
+
+VASP may only be run by users registered under a valid VASP license. Set in
+`cluster.local.env`:
+
+```bash
+export VASP_MODULES="..."                      # runtime modules of your VASP build (compiler, MKL, MPI)
+export VASP_BIN=/path/to/vasp.6.x/bin/vasp_std
+export VASP_POTCAR_DIR=/path/to/potpaw_PBE.54
+```
+
+`VASP_POTCAR_DIR` can be either a nested PAW library (`Si/POTCAR`,
+`O/POTCAR`, ...), as in `potpaw_PBE.54`, or a flat folder of
+`POTCAR.Si.gz`, `POTCAR.O.gz`, ... The builder checks each TITEL against its
+symbol and records the TITELs in `result.json`. By default VASP is launched
+as `mpirun -np $SLURM_NTASKS $VASP_BIN`; set `VASP_CMD` to change that, for
+example to `srun`.
+
+## Running
+
+```bash
 # 0. CIF files are not committed (repo .gitignore). Put them in place first:
 #    - reference/SiO2/mp-7000.cif, mp-6930.cif, mp-546794.cif  (download from materialsproject.org)
-#    - the generated samples: unpack sio2_samples.zip into inputs/SiO2/  (raw/<arm>/sample_<i>.cif)
+#    - the generated samples, one folder per generator, e.g. inputs/SiO2/raw/<arm>/sample_<i>.cif
 # 1. prepare the calculations
 WAIT=1 bash run_job.sh python prepare.py --config configs/sio2.yaml \
     --input uflow_S1=inputs/SiO2/raw/pecross_s1 \
@@ -73,7 +104,7 @@ WAIT=1 bash run_job.sh python prepare.py --config configs/sio2.yaml \
 # 2. validate the setup on the three MP polymorphs first
 bash submit.sh runs/SiO2 --label reference
 #    after they finish: WAIT=1 bash run_job.sh python collect.py --run-root runs/SiO2
-#    expected (measured on Theia): mp-7000 -7.9057, mp-6930 -7.9058, mp-546794 -7.9163 eV/atom,
+#    expected (PBE): mp-7000 -7.9057, mp-6930 -7.9058, mp-546794 -7.9163 eV/atom,
 #    each in ~30 s on 16 cores; a generated 9-atom structure takes ~3-6 min
 
 # 3. everything else; re-run the same command after any timeout/crash to resume
@@ -86,27 +117,9 @@ WAIT=1 bash run_job.sh python plot_fig5.py --run-root runs/SiO2      # and --aft
 ```
 
 `submit.sh` refuses to submit until the Python env, `VASP_POTCAR_DIR` and the
-VASP binary are all in place, so a missing license shows up as one clear
+VASP binary are all in place, so a missing setting shows up as one clear
 message instead of 600 failed jobs. It decides what is pending from plain
 file checks, without starting Python.
-
-### VASP and POTCARs
-
-VASP may only be run by users registered under a valid VASP license. The
-shared Theia build (VASP 6.5.1, Intel oneAPI + MKL + Intel MPI) is at
-`/work/apps/src/vasp.6.5.1/bin`. `cluster.env` loads the runtime modules it
-needs. Per-user paths go in `cluster.local.env`, which is not committed:
-
-```bash
-export SLURM_ACCOUNT=my-group-account
-export VASP_BIN=/work/$USER/software/vasp.6.5.1/bin/vasp_std
-export VASP_POTCAR_DIR=/work/$USER/potcars/POT_GGA_PAW_PBE
-```
-
-`VASP_POTCAR_DIR` can be either a nested PAW library (`Si/POTCAR`,
-`O/POTCAR`, ...), as in `potpaw_PBE.54`, or a flat folder of
-`POTCAR.Si.gz`, `POTCAR.O.gz`, ... The builder checks each TITEL against its
-symbol and records the TITELs in `result.json`.
 
 ## What happens to one structure
 
@@ -132,7 +145,7 @@ structure is marked failed. To give failed structures a fresh start, run
 
 ```bash
 cp configs/sio2.yaml configs/ticl4.yaml    # edit name, target_formula, expected_natoms, reference_dir
-python prepare.py --config configs/ticl4.yaml --input uflow_S1=... --input uflow_S5=...
+WAIT=1 bash run_job.sh python prepare.py --config configs/ticl4.yaml --input uflow_S1=... --input uflow_S5=...
 bash submit.sh runs/TiCl4
 ```
 
