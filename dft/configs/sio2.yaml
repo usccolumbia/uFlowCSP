@@ -1,0 +1,64 @@
+# DFT relaxation study for SiO2 -- the DFT counterpart of manuscript Fig. 5.
+#
+# Protocol follows the CrystalFlow SiO2 study (Luo et al., arXiv:2412.11693,
+# Supplementary S4): PBE/PAW, pymatgen MPRelaxSet defaults (incl. Hubbard U and
+# ferromagnetic initialisation where MP applies them), ENCUT = 520 eV,
+# k-point spacing 0.25 1/A, at most 150 ionic steps, 200 structures of
+# 3 formula units (9 atoms). Matching it makes our DFT numbers directly
+# comparable to CrystalFlow's Table 2 (convergence rate, mean ionic steps).
+#
+# Copy this file to configs/<composition>.yaml for other compositions; usually
+# only `name`, `target_formula` and `expected_natoms` change.
+
+name: SiO2
+target_formula: SiO2      # reduced formula; inputs with another formula are rejected
+expected_natoms: 9        # Si3O6, as in CrystalFlow. null = accept any cell size
+
+# --- relaxation -----------------------------------------------------------
+input_set: MPRelaxSet     # pymatgen input set used for the base INCAR + POTCAR symbols
+relax_incar:              # applied on top of the input set; null deletes a tag
+  NSW: 150                # CrystalFlow cap; a structure that hits it counts as not converged
+  KSPACING: 0.25          # 1/A, VASP builds the mesh itself (no KPOINTS file)
+  KGAMMA: true
+  ENCUT: 520
+  LWAVE: false
+  LCHARG: false
+  LORBIT: null            # no PROCAR/DOSCAR needed
+
+# --- single point on the relaxed structure ---------------------------------
+# Removes the Pulay-stress / basis-set mismatch of a variable-cell relaxation,
+# so E(after) is a clean number. E(before) and the trajectory always come from
+# the relaxation itself, exactly like the ORB analysis.
+static:
+  enabled: true
+  incar:
+    NSW: 0
+    IBRION: -1
+    LCHARG: false
+    LWAVE: false
+
+# --- error handling ---------------------------------------------------------
+runtime:
+  max_attempts: 6               # VASP launches per structure (relax + restarts)
+  walltime_margin_min: 20       # stop VASP (STOPCAR) this long before the Slurm limit
+  min_minutes_to_start: 30      # do not start a new structure with less time left
+  min_dist_warn: 0.6            # A; flag inputs with near-overlapping atoms (still run)
+
+# --- generators (labels used in prepare.py --input LABEL=DIR) ---------------
+# Order = legend order = fixed colour order.
+labels:
+  uflow_S1:
+    display: "uFlowCSP S=1"
+    color: "#2a78d6"
+  uflow_S5:
+    display: "uFlowCSP S=5"
+    color: "#eb6834"
+  crystalflow_S100:
+    display: "CrystalFlow S=100"
+    color: "#1baf7a"
+  reference:                    # known polymorphs, computed with the same settings
+    display: "MP reference"
+    color: "#eda100"
+    plot: false                 # used for validation / reference lines, not as a histogram
+
+reference_dir: reference/SiO2   # relative to dft/; added with prepare.py --with-reference

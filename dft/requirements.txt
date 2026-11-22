@@ -1,0 +1,14 @@
+# Python side of the DFT pipeline (no VASP here). Pinned to the versions the
+# INCARs were generated and tested with: MPRelaxSet defaults change between
+# pymatgen releases, and the INCAR is part of the protocol. monty and pandas
+# are pinned too: monty >= 2025 breaks pymatgen 2024.8.9's file writing
+# ("Implicit text/binary mode is not allowed").
+pymatgen==2024.8.9
+monty==2024.12.10
+numpy==1.26.4
+scipy==1.13.1
+spglib==2.6.0
+pandas==2.2.3
+matplotlib==3.9.4
+ruamel.yaml==0.18.10
+pyyaml>=6.0

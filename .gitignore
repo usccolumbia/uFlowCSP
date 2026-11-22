@@ -36,6 +36,12 @@ data/splits/mpts_*_ids.json
 data/splits/mpts52_test_knownz.csv
 gt_cifs_mpts52_test/
 
+# --- DFT pipeline (dft/) ---
+# calculations, unpacked input structures, per-user cluster settings
+dft/runs/
+dft/inputs/
+dft/cluster.local.env
+
 # --- archives ---
 *.zip
 *.tar.gz
