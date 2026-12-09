@@ -78,15 +78,22 @@ rerun the PyTorch line. ([why](#why-requirementstxt-omits-torch))
 
 ## 2. Pretrained models
 
-Two checkpoints, one per benchmark (3.2 GB each):
+Two checkpoints, one per benchmark (3.2 GB each), on figshare
+([doi:10.6084/m9.figshare.35055739](https://doi.org/10.6084/m9.figshare.35055739)):
 
 | Checkpoint | Trained on | Use for |
 |---|---|---|
 | `model_mp20.ckpt` | MP-20 (≤ 20 atoms per cell), 700 epochs | cells up to ~20 atoms |
 | `model_mpts52.ckpt` | MPTS-52 (≤ 52 atoms per cell), 1,200 epochs | larger cells |
 
-**Download links will be added here soon.** Until then, train your own model
-([Part 2](#part-2--train-and-benchmark)).
+```bash
+wget -O model_mp20.ckpt   https://ndownloader.figshare.com/files/72381283
+wget -O model_mpts52.ckpt https://ndownloader.figshare.com/files/72381358
+
+md5sum model_mp20.ckpt model_mpts52.ckpt
+# 0931c7df9e215d96cab4991f24170ecc  model_mp20.ckpt
+# abca81792bc9c3f91a47f791117dd362  model_mpts52.ckpt
+```
 
 No config file is needed: the architecture and hyperparameters are stored in
 the checkpoint. For the published (Cartesian) checkpoint, use the `cartesian`
